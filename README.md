@@ -1,6 +1,8 @@
 
 # claude-obsidian: Self-Organizing AI Second Brain for Obsidian + Claude Code
 
+**[Install and update this fork](#install-and-update-this-fork):** Claude Code only
+
 <p align="center">
   <img src="wiki/meta/claude-obsidian-gif-cover-16x9.gif" alt="claude-obsidian: persistent compounding wiki vault for Claude Code and Obsidian" width="100%" />
 </p>
@@ -26,16 +28,39 @@ Open-source Obsidian AI plugin for AI note-taking, personal knowledge management
 > is maintained independently by [TechTrip AI](https://github.com/TechTripAi) and carries
 > fixes and changes that are not merged upstream, so the two have diverged and will keep
 > diverging. It is the version [techtrip-secondbrain](https://github.com/TechTripAi/techtrip-secondbrain)
-> installs. To install it on its own, use TechTrip AI's catalog:
->
-> ```
-> claude plugin marketplace add TechTripAi/TechTrip-AI-plugins
-> claude plugin install claude-obsidian@TechTrip-AI-plugins
-> ```
+> installs.
 >
 > The rest of this README is the upstream project's documentation, which still applies;
-> where it names the upstream marketplace, the catalog commands above are the equivalent
+> where it names the upstream marketplace, the catalog commands below are the equivalent
 > for this fork.
+
+## Install and update this fork
+
+This fork is offered for Claude Code only. Its auto-commit, hot-cache and session
+behaviour run on Claude Code's hooks, so TechTrip AI does not offer it for Copilot CLI,
+Codex, Grok Build or any other tool, even where that tool's catalog view lists it. Other
+tools can still work on a vault this plugin maintains; that wiring is done by
+[techtrip-secondbrain](https://github.com/TechTripAi/techtrip-secondbrain#install-and-update).
+
+If techtrip-secondbrain manages this plugin for you, install and update it by running
+`/secondbrain`, and do not run the commands below. To install it on its own, use TechTrip
+AI's catalog. Type these in a terminal:
+
+```
+claude plugin marketplace add TechTripAi/TechTrip-AI-plugins
+claude plugin install claude-obsidian@TechTrip-AI-plugins
+```
+
+To update:
+
+```
+claude plugin marketplace update TechTrip-AI-plugins
+claude plugin update claude-obsidian@TechTrip-AI-plugins
+```
+
+Then start a new Claude Code session. To remove it:
+`claude plugin uninstall claude-obsidian@TechTrip-AI-plugins`. The other ways to set up a
+vault are in [Quick Start](#quick-start).
 
 > **Two ways to get this skill.** Pick the one that fits how you work.
 >
