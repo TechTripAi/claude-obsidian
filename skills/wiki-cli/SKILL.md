@@ -19,30 +19,45 @@ claude-obsidian v1.7+ standardizes on the **Obsidian CLI** (shipped with Obsidia
 | Install | Local REST API plugin + MCP server config | Built into Obsidian 1.12+ |
 | Auth | API key + TLS bypass (`NODE_TLS_REJECT_UNAUTHORIZED=0`) | None — direct subprocess |
 | Latency | HTTP round-trip per call | In-process binary |
-| Failure mode | Plugin disabled → silent breakage | Binary missing → loud `command -v` failure |
+| Failure mode | Plugin disabled → silent breakage | Binary missing → `command -v` fails; a failed command prints `Error:` but exits 0, so read the reply |
 | Reentrancy | Self-MCP-calls inside Claude session can deadlock | Pure subprocess, safe |
 | Mobile / headless | Limited | Limited (CLI is desktop-only too) |
 
-CLI loses to MCP on exactly one axis: it only works on machines where Obsidian itself is installed. For headless servers and mobile, fall through to the next transport in the chain.
+CLI loses to MCP on one axis: it only works on machines where Obsidian itself is installed, with its command line interface switched on (Settings > General > Advanced) and the vault opened in Obsidian at least once. For headless servers and mobile, fall through to the next transport in the chain.
 
 ---
 
 ## Detection
 
-At session start (or vault setup), run:
+At session start (or vault setup), run detection against the vault:
 
 ```bash
-bash scripts/detect-transport.sh
+# $PLUGIN_ROOT: $CLAUDE_PLUGIN_ROOT in Claude Code; in any other agent, the
+# folder two levels above this SKILL.md. $VAULT: the vault root.
+bash "$PLUGIN_ROOT/scripts/detect-transport.sh" --vault "$VAULT"
 ```
 
-This writes `.vault-meta/transport.json` with the schema:
+The script ships inside the plugin, and the plugin is usually installed somewhere that is not the vault. It therefore never assumes its own folder is the vault. With no `--vault` it uses the vault the current directory is in (the nearest folder at or above it that holds `wiki/` and one of `.vault-meta/` or `.raw/`); outside a vault it stops with exit 2 and writes nothing.
+
+It writes `$VAULT/.vault-meta/transport.json`:
 
 ```json
 {
+  "schema_version": 1,
+  "vault_root": "/path/to/vault",
+  "manual_override": false,
   "preferred": "cli",
   "fallback_chain": ["cli", "filesystem"],
   "available": {
-    "cli": {"present": true, "binary": "obsidian-cli", "version_string": "..."},
+    "cli": {
+      "present": true,
+      "enabled": true,
+      "binary": "obsidian",
+      "version_string": "1.16.2 (installer 1.16.2)",
+      "vault_name": "My Vault",
+      "invocation": "obsidian vault=My Vault <command> key=value",
+      "obsidian_app_running": true
+    },
     "filesystem": {"present": true},
     "mcp_obsidian": {"present": null, "detection": "deferred"},
     "mcpvault": {"present": null, "detection": "deferred"}
@@ -52,21 +67,43 @@ This writes `.vault-meta/transport.json` with the schema:
 
 **Read this file before any non-trivial vault mutation.** Skills that need to read or write should consult `preferred` and pick the corresponding transport. The decision tree lives at `wiki/references/transport-fallback.md`.
 
-Refresh detection with `--force` after installing/removing the Obsidian CLI:
+`preferred` is `cli` only when all three hold; otherwise it is `filesystem`, and `available.cli.note` says what is missing:
+
+| Condition | How to meet it |
+|---|---|
+| The `obsidian` binary is on `PATH` | Obsidian 1.12+ installed. On macOS, switching the CLI on links `/usr/local/bin/obsidian`. |
+| The CLI is switched on (`enabled: true`) | Obsidian: Settings > General > Advanced > Command line interface. |
+| Obsidian lists the folder as a vault (`vault_name` is set) | Open the folder as a vault in Obsidian once. |
+
+Refresh with `--force` after changing any of these (a snapshot younger than 7 days is otherwise reused):
+
 ```bash
-bash scripts/detect-transport.sh --force
+bash "$PLUGIN_ROOT/scripts/detect-transport.sh" --vault "$VAULT" --force
 ```
 
 ---
 
+## How the CLI is called
+
+```
+obsidian vault="$VAULT_NAME" <command> key=value [flag ...]
+```
+
+- **`$VAULT_NAME`** is `available.cli.vault_name` from `transport.json`: the name Obsidian registered, which is not always the folder's spelling. **Always pass `vault=`.** Without it the command acts on whichever vault is active in the app.
+- **`path=`** is the exact vault-relative path (`wiki/concepts/Foo.md`). **`file=`** resolves a bare name the way a wikilink does. Prefer `path=`.
+- **Failures exit 0.** The CLI prints `Error: ...` (or `Vault not found.`) on stdout and still exits 0. Check the reply, never the exit status.
+- **Content is an argument, not stdin.** In `content=`, `\n` and `\t` are turned into a newline and a tab unless the `raw` flag is given. Pass `raw` whenever the text comes from a file.
+- A command occasionally prints its result and then does not return. The change has been made; check the file rather than running the command again.
+- `obsidian help` lists every command; `obsidian help <command>` describes one.
+
 ## Recipes (CLI-first; fallback noted inline)
 
-Each recipe shows the CLI form first. If the CLI is unavailable per the detection snapshot, fall through to the noted fallback. Variable substitution: `$VAULT` is the absolute vault root; `$NOTE` is a vault-relative path like `wiki/concepts/Foo.md`.
+Each recipe shows the CLI form first. If `preferred` is not `cli`, use the noted fallback. `$VAULT` is the absolute vault root; `$VAULT_NAME` is as above; `$NOTE` is a vault-relative path like `wiki/concepts/Foo.md`. Checked against Obsidian 1.16.2.
 
 ### Read a note
 ```bash
 # CLI
-obsidian-cli read "$VAULT" "$NOTE"
+obsidian vault="$VAULT_NAME" read path="$NOTE"
 
 # Fallback: Claude's Read tool with absolute path
 # Read $VAULT/$NOTE
@@ -74,44 +111,49 @@ obsidian-cli read "$VAULT" "$NOTE"
 
 ### Create or overwrite a note
 ```bash
-# CLI
-obsidian-cli write "$VAULT" "$NOTE" < /path/to/content.md
+# CLI: `overwrite` replaces an existing note; without it an existing note is kept.
+obsidian vault="$VAULT_NAME" create path="$NOTE" content="$(cat /path/to/content.md)" raw overwrite
 
 # Fallback: Claude's Write tool with absolute path
 # Write $VAULT/$NOTE with the desired content string
 ```
 
+`$(cat ...)` drops the file's trailing newline, so the note ends without one. When the exact bytes matter, or the content is larger than the shell's argument limit, use the filesystem fallback.
+
 ### Append to a note
 ```bash
 # CLI
-echo "additional content" | obsidian-cli append "$VAULT" "$NOTE"
+obsidian vault="$VAULT_NAME" append path="$NOTE" content="additional content"
 
 # Fallback: Read $VAULT/$NOTE, append manually, Write back
 ```
 
-### Search note content (CLI uses Obsidian's own search ranking)
+### Search note content (CLI uses Obsidian's own search)
 ```bash
-# CLI
-obsidian-cli search "$VAULT" "<query>"
+# CLI: matching paths; search:context adds the matching lines
+obsidian vault="$VAULT_NAME" search query="<query>" path=wiki
+obsidian vault="$VAULT_NAME" search:context query="<query>" path=wiki
 
 # Fallback: ripgrep
 rg --type=md "<query>" "$VAULT/wiki/"
 ```
 
-### Today's daily note (if Daily Notes plugin is enabled)
+### Today's daily note (if the Daily Notes core plugin is enabled)
 ```bash
 # CLI
-obsidian-cli daily:today "$VAULT"
-obsidian-cli daily:append "$VAULT" "captured at $(date)"
+obsidian vault="$VAULT_NAME" daily:path
+obsidian vault="$VAULT_NAME" daily:read
+obsidian vault="$VAULT_NAME" daily:append content="captured at $(date)"
 
 # Fallback: compute path manually
 NOTE="$VAULT/wiki/daily/$(date +%Y-%m-%d).md"
 ```
 
-### Patch a frontmatter property
+### Read or set a frontmatter property
 ```bash
 # CLI
-obsidian-cli property:set "$VAULT" "$NOTE" status "evergreen"
+obsidian vault="$VAULT_NAME" property:read name=status path="$NOTE"
+obsidian vault="$VAULT_NAME" property:set name=status value=evergreen path="$NOTE"
 
 # Fallback: read frontmatter, parse, mutate, rewrite (use mcp__obsidian-vault__update_frontmatter if MCP is configured)
 ```
@@ -119,25 +161,26 @@ obsidian-cli property:set "$VAULT" "$NOTE" status "evergreen"
 ### List backlinks for a page
 ```bash
 # CLI
-obsidian-cli backlinks "$VAULT" "$NOTE"
+obsidian vault="$VAULT_NAME" backlinks path="$NOTE"
 
 # Fallback: ripgrep for wikilink references
 rg --type=md "\[\[$(basename "$NOTE" .md)" "$VAULT/wiki/"
 ```
 
-### Open a Bases (.base) file's resolved view
+### Query a Bases (.base) file's resolved view
 ```bash
 # CLI
-obsidian-cli bases "$VAULT" "$NOTE"
-# (returns the resolved row list; supplements obsidian-bases skill which handles the .base file's YAML)
+obsidian vault="$VAULT_NAME" bases                                   # list .base files
+obsidian vault="$VAULT_NAME" base:query path="$NOTE" format=json     # resolved rows
+# (supplements the obsidian-bases skill, which handles the .base file's YAML)
 
-# Fallback: read the .base file directly; no resolved-view available without Obsidian itself
+# Fallback: read the .base file directly; no resolved view is available without Obsidian itself
 ```
 
 ### Tags + bookmarks
 ```bash
-obsidian-cli tags "$VAULT"
-obsidian-cli bookmarks "$VAULT"
+obsidian vault="$VAULT_NAME" tags counts
+obsidian vault="$VAULT_NAME" bookmarks
 ```
 
 ---

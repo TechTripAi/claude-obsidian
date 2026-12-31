@@ -81,7 +81,7 @@ Obsidian shipped a native CLI in v1.12 (2026). It exposes vault operations direc
 
 **Check if available:**
 ```bash
-which obsidian-cli 2>/dev/null && obsidian-cli --version
+command -v obsidian && obsidian version
 # or, on flatpak:
 flatpak run md.obsidian.Obsidian --cli --version
 ```
@@ -89,16 +89,16 @@ flatpak run md.obsidian.Obsidian --cli --version
 **Common operations:**
 ```bash
 # List all notes in a folder
-obsidian-cli list /path/to/vault wiki/
+obsidian vault="<vault name>" files folder=wiki
 
 # Read a note
-obsidian-cli read /path/to/vault wiki/index.md
+obsidian vault="<vault name>" read path=wiki/index.md
 
 # Create or update a note
-obsidian-cli write /path/to/vault wiki/new-note.md < content.md
+obsidian vault="<vault name>" create path=wiki/new-note.md content="$(cat content.md)" raw
 
 # Search notes by content
-obsidian-cli search /path/to/vault "query term"
+obsidian vault="<vault name>" search query="query term"
 ```
 
 **Why prefer this**:

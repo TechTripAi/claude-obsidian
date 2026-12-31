@@ -59,7 +59,7 @@ v1.7 ships in four workstreams (§3.1 substrate / §3.2 transport / §3.3 retrie
 **What it is:** A four-tier transport stack with auto-detection. New skill `wiki-cli` documents the CLI recipes. New script `scripts/detect-transport.sh` writes `.vault-meta/transport.json` so other skills can consult it.
 
 Fallback chain (highest to lowest precedence):
-1. **cli** — `obsidian-cli` binary (Obsidian 1.12+). No MCP server, no TLS, no plugin.
+1. **cli** — the `obsidian` binary (Obsidian 1.12+, switched on under Settings > General > Advanced). No MCP server, no TLS, no plugin.
 2. **mcp-obsidian** — REST-API-backed MCP server (Local REST API plugin required). Auto-detection deferred to v1.7.x.
 3. **mcpvault** — Filesystem-backed MCP server (BM25 search; no Obsidian plugin). Auto-detection deferred.
 4. **filesystem** — Direct `Read`/`Write`/`Edit` tools. Always available; the floor.
@@ -81,10 +81,10 @@ detect-transport.sh (run at session start or vault setup)
 skills (wiki-ingest, wiki-query, save, autoresearch, wiki-lint):
     ├─ each has a "## Transport (v1.7+)" section near the top
     ├─ reads transport.json at runtime
-    └─ uses obsidian-cli if "preferred": "cli", else Read/Write
+    └─ uses the obsidian CLI if "preferred": "cli", else Read/Write
 ```
 
-**Adopter action:** None — the detection runs automatically and refreshes after 7 days. To force a refresh: `bash scripts/detect-transport.sh --force`. To manually pin to an MCP transport, edit `.vault-meta/transport.json` and set `"manual_override": true` so the detection script leaves your edit alone.
+**Adopter action:** None — the detection runs automatically and refreshes after 7 days. To force a refresh: `bash "$PLUGIN_ROOT/scripts/detect-transport.sh" --vault <vault> --force`. To manually pin to an MCP transport, edit `.vault-meta/transport.json` and set `"manual_override": true` so the detection script leaves your edit alone.
 
 **See:** [`wiki/references/transport-fallback.md`](../wiki/references/transport-fallback.md) for the full decision tree and [`skills/wiki-cli/SKILL.md`](../skills/wiki-cli/SKILL.md) for the per-operation recipes.
 

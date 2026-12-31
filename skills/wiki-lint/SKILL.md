@@ -111,10 +111,11 @@ Follow the procedures below exactly; they are specifications, not suggestions.
 
 Step 1 reads the vault directly from disk through the engine; transport selection does not
 apply to it. For Steps 2 and 3, and for writing the single report file, follow the standard
-transport policy. Read `.vault-meta/transport.json` (auto-created by
-`bash scripts/detect-transport.sh`):
+transport policy. Read `.vault-meta/transport.json` (created by
+`bash "$PLUGIN_ROOT/scripts/detect-transport.sh" --vault "$VAULT"`, with `$PLUGIN_ROOT` as
+resolved in Step 1 and `$VAULT` the vault root):
 
-- **cli** — `obsidian-cli read "$VAULT" "$NOTE"` for individual reads; see [`skills/wiki-cli/SKILL.md`](../wiki-cli/SKILL.md)
+- **cli** — `obsidian vault="$VAULT_NAME" read path="$NOTE"` for individual reads; see [`skills/wiki-cli/SKILL.md`](../wiki-cli/SKILL.md)
 - **mcp-obsidian** / **mcpvault** — `mcp__obsidian-vault__read_multiple_notes`, `list_all_tags`
 - **filesystem** — Claude's `Read`/`Glob`/`Grep` (final floor)
 

@@ -12,9 +12,9 @@ The wiki has already done the synthesis work. Read strategically, answer precise
 
 ## Transport (v1.7+)
 
-Reads should prefer the same transport the rest of the plugin uses. Consult `.vault-meta/transport.json` (auto-created by `bash scripts/detect-transport.sh`) and use the `preferred` entry:
+Reads should prefer the same transport the rest of the plugin uses. Consult `.vault-meta/transport.json` (created by `bash "$PLUGIN_ROOT/scripts/detect-transport.sh" --vault "$VAULT"`, where `$PLUGIN_ROOT` is `$CLAUDE_PLUGIN_ROOT` in Claude Code and otherwise the folder two levels above this file, and `$VAULT` is the vault root) and use the `preferred` entry:
 
-- **cli** — `obsidian-cli read "$VAULT" "$NOTE"` and `obsidian-cli search "$VAULT" "<query>"` (Obsidian-native ranking); see [`skills/wiki-cli/SKILL.md`](../wiki-cli/SKILL.md)
+- **cli** — `obsidian vault="$VAULT_NAME" read path="$NOTE"` and `obsidian vault="$VAULT_NAME" search query="<query>"` (Obsidian-native ranking); see [`skills/wiki-cli/SKILL.md`](../wiki-cli/SKILL.md)
 - **mcp-obsidian** / **mcpvault** — `mcp__obsidian-vault__read_note`, `search_notes`; see [`skills/wiki/references/mcp-setup.md`](../wiki/references/mcp-setup.md)
 - **filesystem** — Claude's `Read` and `Glob`/`Grep` tools (final floor; always works)
 
