@@ -64,7 +64,7 @@ Do NOT read the wiki for general coding questions or things already in this proj
 
 ## Transport (v1.7+)
 
-`scripts/detect-transport.sh` writes `.vault-meta/transport.json` on first run and refreshes weekly. Skills consult it before mutating the vault. Fallback chain: Obsidian CLI → mcp-obsidian → mcpvault → filesystem (always-available floor). Decision tree: [wiki/references/transport-fallback.md](wiki/references/transport-fallback.md).
+`scripts/detect-transport.sh --vault <vault>` writes `<vault>/.vault-meta/transport.json` and refreshes it when it is more than a week old. With no `--vault` it uses the vault the current directory is in; it never writes into the plugin's own folder. Skills consult it before mutating the vault. Fallback chain: Obsidian CLI → mcp-obsidian → mcpvault → filesystem (always-available floor). Decision tree: [wiki/references/transport-fallback.md](wiki/references/transport-fallback.md).
 
 ## Concurrency (v1.7+)
 

@@ -453,7 +453,7 @@ claude mcp add-json obsidian-vault '{
 }' --scope user
 ```
 
-> ℹ️ Both transports are auto-detected by `scripts/detect-transport.sh`. The result lands in `.vault-meta/transport.json`. To pin a manual choice, edit that file and set `"manual_override": true` (v1.8.2+ honors it).
+> ℹ️ Both transports are detected by `scripts/detect-transport.sh --vault <vault>`. The result lands in `<vault>/.vault-meta/transport.json`. To pin a manual choice, edit that file and set `"manual_override": true` (v1.8.2+ honors it).
 
 ---
 

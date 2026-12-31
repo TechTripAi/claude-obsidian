@@ -61,7 +61,7 @@ The impact report acquires no locks (no writes happen).
 
 ### 1. Resolve and classify the target
 
-- Resolve the page path (transport policy: `obsidian-cli`, MCP, or filesystem — same decision tree as wiki-lint).
+- Resolve the page path (transport policy: the `obsidian` CLI, MCP, or filesystem — same decision tree as wiki-lint).
 - **Refuse** spine files and fold pages (see Scope boundary). For folds, hand the user wiki-fold's Reversal steps instead.
 - Note the page's `type:` — a `type: source` page gets the raw-file callout in the report (step 2).
 
@@ -69,7 +69,7 @@ The impact report acquires no locks (no writes happen).
 
 Gather, without writing anything:
 
-- **Inbound backlinks**: `obsidian-cli backlinks "$VAULT" "$NOTE"` when transport is cli; otherwise Grep for `[[Page Name]]` across `wiki/` (bodies AND `related:`/`sources:` frontmatter).
+- **Inbound backlinks**: `obsidian vault="$VAULT_NAME" backlinks path="$NOTE"` when transport is cli; otherwise Grep for `[[Page Name]]` across `wiki/` (bodies AND `related:`/`sources:` frontmatter).
 - **Index entries**: the page's bullet in `wiki/index.md` and any `_index.md` sub-index; the current "Total pages" (and "Sources ingested", if applicable) counter values.
 - **Manifest records**: occurrences in `.raw/.manifest.json` — `sources.*.pages_created`, `sources.*.pages_updated`, and its `address_map` key if present.
 - **Raw file** (source pages only): the `raw_file:`/`sources:` provenance target. It will NOT be deleted.

@@ -4,6 +4,45 @@ All notable changes to claude-obsidian. Format: [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+## [1.9.9] - 2026-12-31 (transport detection for installed plugins)
+
+### Fixed
+- **`scripts/detect-transport.sh` writes its snapshot into the vault, not into the
+  plugin.** The script took the vault to be the parent of its own folder. That holds
+  only when the plugin repository is the vault; from a marketplace install it wrote
+  `transport.json` into the plugin cache and the vault never got one. The vault is now
+  the path given with `--vault <path>` (or as a bare argument), or else the nearest
+  folder at or above the current directory that holds `wiki/` and one of
+  `.vault-meta/` or `.raw/`. With neither it stops with exit 2 and writes nothing, and
+  it refuses to adopt an installed copy of the plugin found that way.
+- **The Obsidian CLI is detected under its real name.** Obsidian ships the CLI as
+  `obsidian`; the script looked for `obsidian-cli` first and asked for the version with
+  `--version`, which the CLI answers with an error message and exit 0, so that message
+  would have been stored as the version. Detection now runs `obsidian version`, accepts
+  only a reply that is a version, and gives each probe a 5-second limit.
+- **A CLI that is switched off is reported as absent**, with where to switch it on
+  (Settings > General > Advanced). `preferred` is `cli` only when the CLI is on *and*
+  Obsidian lists the folder as a vault, because without `vault=<name>` a command acts
+  on whichever vault is active in the app.
+- **The wiki-cli recipes run as written.** They used `obsidian-cli <op> "$VAULT" "$NOTE"`,
+  which is not the CLI's syntax. They are rewritten as
+  `obsidian vault="$VAULT_NAME" <command> key=value` and were checked against Obsidian
+  1.16.2. The skill now also says that failures exit 0, that content is an argument and
+  not stdin, and when to use the filesystem instead. The same corrections are made
+  where wiki-ingest, wiki-query, wiki-lint, wiki-delete, wiki-retrieve, save,
+  autoresearch, `mcp-setup.md` and `transport-fallback.md` quote a CLI command.
+- **Skills give a detection command that works from an install**:
+  `bash "$PLUGIN_ROOT/scripts/detect-transport.sh" --vault "$VAULT"` in place of the
+  repository-relative `bash scripts/detect-transport.sh`.
+- `obsidian_app_running` no longer reads true because some other process has
+  "obsidian" in its command line (an MCP server, this plugin's own path).
+
+### Added
+- `transport.json` gains `available.cli.enabled`, `available.cli.vault_name`,
+  `available.cli.invocation` and, when something is missing, `available.cli.note`.
+  `schema_version` stays 1: fields were added, none removed or renamed.
+- `tests/test_detect_transport.sh` and `make test-transport`.
+
 ## [1.9.8] - 2026-11-03 (informed mode selection)
 
 ### Changed

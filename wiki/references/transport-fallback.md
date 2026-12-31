@@ -9,7 +9,7 @@ tags:
   - wiki-cli
 related:
   - "[[mcp-setup]]"
-updated: 2026-05-17
+updated: 2026-12-31
 ---
 
 # Transport Fallback Decision Tree
@@ -27,7 +27,7 @@ claude-obsidian v1.7+ supports four ways to read and mutate vault notes. This do
                                ▼
          ┌─────────────────────────────────────────────┐
          │ Read .vault-meta/transport.json             │
-         │ (if missing, run scripts/detect-transport.sh)│
+         │ (if missing, run detect-transport.sh --vault)│
          └─────────────────────────────────────────────┘
                                │
               ┌────────────────┴────────────────┐
@@ -36,7 +36,7 @@ claude-obsidian v1.7+ supports four ways to read and mutate vault notes. This do
               │                                 │
               ▼                                 ▼
    ┌──────────────────┐              ┌────────────────────┐
-   │ obsidian-cli <op>│              │ Read/Write/Edit    │
+   │ obsidian <op>    │              │ Read/Write/Edit    │
    │                  │              │ tools with absolute│
    │ Falls through on │              │ vault paths        │
    │ binary error to  │              │                    │
@@ -48,7 +48,7 @@ claude-obsidian v1.7+ supports four ways to read and mutate vault notes. This do
 
 | # | Transport | When preferred | Strengths | Weaknesses |
 |---|-----------|----------------|-----------|------------|
-| 1 | **`cli`** | Desktop with Obsidian 1.12+ installed. Auto-detected by `scripts/detect-transport.sh`. | No MCP, no TLS, no plugins. Subprocess speed. Loud failure on missing binary. | Desktop-only. Single-vault per invocation. |
+| 1 | **`cli`** | Desktop with Obsidian 1.12+ installed, its command line interface switched on (Settings > General > Advanced), and the vault opened in Obsidian at least once. Detected by `scripts/detect-transport.sh`. | No MCP, no TLS, no plugins. Subprocess speed. Loud failure on missing binary. | Desktop-only. Single-vault per invocation. |
 | 2 | **`mcp-obsidian`** | When the user has the Local REST API plugin + an MCP server configured. Not auto-detected in v1.7 — user must edit `transport.json` by hand or override per call. | Persistent connection; rich tools (`mcp__obsidian-vault__*`); patch_note primitives. | Requires plugin install + TLS bypass for self-signed cert; reentrancy risk in self-MCP-calls. |
 | 3 | **`mcpvault`** | When user has `@bitbonsai/mcpvault` configured. Not auto-detected in v1.7. | No Obsidian plugin needed; BM25 search built in. | Filesystem-based — no Obsidian-native features (live render, hot reload). |
 | 4 | **`filesystem`** | Always available. Final floor. Used when nothing above is. | Zero setup. Works on any machine with the repo. | No Obsidian-aware features (no resolved Bases, no daily-note logic, no backlink graph). |
@@ -62,7 +62,9 @@ Any skill that mutates a vault file should follow this pattern at the top:
 transport = read_json(".vault-meta/transport.json")  # auto-created on first run
 match transport["preferred"]:
     case "cli":
-        result = bash(f'obsidian-cli {operation} "{vault_root}" "{path}"')
+        name = transport["available"]["cli"]["vault_name"]
+        result = bash(f'obsidian vault="{name}" {operation} path="{path}"')
+        # the CLI exits 0 on failure: a reply that starts "Error:" is a failure
     case "mcp-obsidian" | "mcpvault":
         result = mcp_call(operation, path)
     case "filesystem" | _:
@@ -84,11 +86,13 @@ Skills that explicitly bypass the tree (always use direct filesystem):
 
 ## Refresh policy
 
-`scripts/detect-transport.sh` rewrites `.vault-meta/transport.json` only if the existing snapshot is older than 7 days (`STALE_AFTER_DAYS=7`). To force a refresh after installing/uninstalling the Obsidian CLI:
+`scripts/detect-transport.sh` rewrites `.vault-meta/transport.json` only if the existing snapshot is older than 7 days (`STALE_AFTER_DAYS=7`). To force a refresh after switching the Obsidian CLI on or off:
 
 ```bash
-bash scripts/detect-transport.sh --force
+bash "$PLUGIN_ROOT/scripts/detect-transport.sh" --vault "$VAULT" --force
 ```
+
+`$PLUGIN_ROOT` is `$CLAUDE_PLUGIN_ROOT` in Claude Code, or wherever the plugin is installed. `$VAULT` is the vault root. With no `--vault` the script uses the vault the current directory is in; outside a vault it stops with exit 2. It never writes into the plugin's own folder.
 
 ## Manual override
 

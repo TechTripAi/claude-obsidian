@@ -20,9 +20,9 @@ The wiki compounds. Save often.
 
 ## Transport (v1.7+)
 
-The session-note write itself follows the standard transport policy. Read `.vault-meta/transport.json` (auto-created by `bash scripts/detect-transport.sh`):
+The session-note write itself follows the standard transport policy. Read `.vault-meta/transport.json` (created by `bash "$PLUGIN_ROOT/scripts/detect-transport.sh" --vault "$VAULT"`, where `$PLUGIN_ROOT` is `$CLAUDE_PLUGIN_ROOT` in Claude Code and otherwise the folder two levels above this file, and `$VAULT` is the vault root):
 
-- **cli** — `obsidian-cli write "$VAULT" "$NOTE" < session.md`; see [`skills/wiki-cli/SKILL.md`](../wiki-cli/SKILL.md)
+- **cli** — `obsidian vault="$VAULT_NAME" create path="$NOTE" content="$(cat session.md)" raw overwrite`; see [`skills/wiki-cli/SKILL.md`](../wiki-cli/SKILL.md)
 - **mcp-obsidian** / **mcpvault** — `mcp__obsidian-vault__write_note`
 - **filesystem** — Claude's `Write` tool with absolute path
 
